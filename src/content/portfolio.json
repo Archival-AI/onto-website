@@ -1,0 +1,128 @@
+{
+  "intro": {
+    "eyebrow": "Portfolio",
+    "title": "Selected work",
+    "lede": "Research, archives and AI engineering, made with partners in culture, media, science and the public sector."
+  },
+  "labels": {
+    "all": "All",
+    "projects": "projects",
+    "collaborators": "collaborators",
+    "filterGroup": "Filter by category"
+  },
+  "categories": ["Research", "Automation", "AI engineering", "Service design", "Archive"],
+  "projects": [
+    {
+      "id": "beyond-easy-language",
+      "title": "Beyond Easy Language",
+      "year": "2026",
+      "status": "Ongoing",
+      "tabColor": "pink",
+      "categories": ["Research", "Automation", "AI engineering"],
+      "logos": [
+        { "name": "Keskisuomalainen", "src": "/portfolio/logos/keskisuomalainen.png" },
+        { "name": "City of Espoo", "src": "/portfolio/logos/city-of-espoo.png" },
+        { "name": "Trust M", "src": "/portfolio/logos/trust-m.png" },
+        { "name": "University of Helsinki", "src": "/portfolio/logos/university-of-helsinki.png" },
+        { "name": "Media Industry Research Foundation of Finland", "src": "/portfolio/logos/media-industry-research-foundation.png" }
+      ],
+      "summary": "AI-simplified Easy Finnish where readers choose their own language level.",
+      "description": [
+        "Easy Finnish serves an estimated 11–14% of Finland's population, yet immigrant learners outgrow it fast: easy news soon feels too simple while standard news is still too hard.",
+        "Funded by the Media Industry Research Foundation of Finland and carried out with Keskisuomalainen Oyj (Jan–Jul 2026), we built a news platform where every article exists at A2, B1, B2 and the original, plus an AI highlighter that explains any word, sentence or paragraph on demand. It was co-designed with 13 learners at the University of Helsinki and tested in a two-week diary study.",
+        "The research is now a municipal pilot with Trust M and the City of Espoo: a Reading Assistant for selected espoo.fi pages, a Writing Assistant concept for municipal writers, and design research with city staff and L2 learners."
+      ],
+      "highlights": [
+        "4 reading levels per article",
+        "13 co-design participants",
+        "Pilot on 20–25 espoo.fi pages"
+      ],
+      "images": [
+        { "src": "/portfolio/illustrations/bel-reading-assistant.svg", "alt": "Reading assistant with a level selector and an AI highlighter explaining a phrase" },
+        { "src": "/portfolio/illustrations/bel-writing-assistant.svg", "alt": "Writing assistant turning original text into Easy Finnish levels" }
+      ]
+    },
+    {
+      "id": "kalevala-koru",
+      "title": "Kalevala Koru",
+      "year": "2026",
+      "status": "Delivered",
+      "tabColor": "mint",
+      "categories": ["Service design", "Archive", "Automation", "AI engineering"],
+      "logos": [
+        { "name": "Kalevala", "src": "/portfolio/logos/kalevala.png" }
+      ],
+      "summary": "AI that identifies, connects and prices jewellery from a heritage archive, now shaping a buy-back service.",
+      "description": [
+        "Two goals: make the Pidetty buy-back service easier, and show the cultural value of the jewellery ahead of the brand's 90th anniversary.",
+        "We merged the ERP, image bank, old catalogues, Finna and the National Library into one common ontology, matching around 600 archive pieces. A reverse image search returns the exact variant (model, type and material), benchmarked across SigLIP, SigLIP 2 and DINOv3, while archival AI agents link press clippings and museum records to each piece.",
+        "In Pidetty 2.0, customers upload photos, an AI agent identifies the piece and suggests a price, and an employee approves it in a dashboard before the customer gets an offer."
+      ],
+      "highlights": [
+        "~600 archive pieces matched",
+        "Exact-variant image recognition",
+        "Human-in-the-loop buy-back flow"
+      ],
+      "images": [
+        { "src": "/portfolio/illustrations/kalevala-koru-recognition.svg", "alt": "Jewellery photo matched to archive variants with a suggested price" },
+        { "src": "/portfolio/illustrations/kalevala-koru-ontology.svg", "alt": "Archive sources linked to one jewellery piece through a common ontology" }
+      ]
+    },
+    {
+      "id": "root-segmentation",
+      "title": "Root Segmentation",
+      "year": "2026",
+      "status": "Delivered",
+      "tabColor": "pinkLight",
+      "categories": ["Research", "AI engineering"],
+      "logos": [
+        { "name": "Finnish Meteorological Institute", "src": "/portfolio/logos/finnish-meteorological-institute.png" }
+      ],
+      "summary": "Computer vision that tracks root growth, plus a new collaborative way to annotate data.",
+      "description": [
+        "Since 2021, the Finnish Meteorological Institute's Co-Carbon project has scanned tree roots in the Kumpula botanical garden in Helsinki with flatbed scanners buried just below the surface, to see how changing weather affects trees.",
+        "We built an automated pipeline on DINOv3 image embeddings that tracks root surface area over time across the scan archive.",
+        "Standard annotation tools struggle with fuzzy, organic outlines, so we ran two root-tracing workshops at the Space 21 greenhouse where 15 participants traced ~60 frames by hand. About half were usable as they were: a collaborative, artistic way to annotate data."
+      ],
+      "highlights": [
+        "Automated DINOv3 pipeline",
+        "2 workshops · 15 participants",
+        "~60 hand-traced frames"
+      ],
+      "images": [
+        { "src": "/portfolio/illustrations/root-segmentation-scan.svg", "alt": "Root scan next to its automated segmentation" },
+        { "src": "/portfolio/illustrations/root-segmentation-growth.svg", "alt": "Root surface area tracked over a series of scans" }
+      ]
+    },
+    {
+      "id": "career-coach",
+      "title": "Career Coach",
+      "year": "2026",
+      "status": "Delivered",
+      "tabColor": "grey",
+      "categories": ["Service design"],
+      "logos": [
+        { "name": "Adaptive Works", "src": "/portfolio/logos/adaptive-works.png" }
+      ],
+      "summary": "Service, UX and interaction design that turns an AI coaching concept into a product people can use.",
+      "description": [
+        "For an AI career-coaching platform, we reviewed earlier demo and user-test results, aligned the design strategy and designed three levels of use.",
+        "Individuals work with an Identity Canvas and chat-based coaching exercises, team and project leads get a dashboard, and organisations get a management-level overview.",
+        "The work covered user research review, design strategy, concept development, user flows, and interface and interaction design."
+      ],
+      "highlights": [
+        "3 levels: individual, team, organisation",
+        "Identity Canvas & coaching modules",
+        "End-to-end UX and interaction design"
+      ],
+      "images": [
+        { "src": "/portfolio/illustrations/career-coach-levels.svg", "alt": "Individual, team and organisation views of the coaching platform" },
+        { "src": "/portfolio/illustrations/career-coach-modules.svg", "alt": "Coaching modules filed in theme folders" }
+      ]
+    }
+  ],
+  "cta": {
+    "title": "Have an archive or an AI question?",
+    "link": "Get in touch"
+  }
+}

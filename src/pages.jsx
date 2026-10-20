@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef, useId } from 'react'
 import { createPortal } from 'react-dom'
 import { WORDS, PORTFOLIO, BLOG, BLOG_TAGS, TEAM, SERVICES } from './data'
+import portfolio from './content/portfolio.json'
 import ontoLogo from '../assets/onto-logo.png'
 import belReportPdf from '../assets/bel/BEL-Industry-Report.pdf'
 import luPhoto from '../assets/portraits/lu_photo.jpeg'
@@ -16,10 +17,6 @@ const PROJECT_IMGS = {
   'Light-Games-circa-the-1960s-CTeoman-Madra-Collection.png': projTeoman,
   'tuumalibotti.png': projTuuma,
 }
-
-// The 3 case studies below have been moved to the About Us page.
-// Kept empty here so the Portfolio page shows a placeholder until new work is added.
-const PORTFOLIO_PAGE_ITEMS = [];
 
 /* "onto" rendered in Druk Wide Bold */
 function Onto() {
@@ -459,40 +456,226 @@ function TeamCarousel({ people }) {
 }
 
 /* ─────────────────── Inner pages ─────────────────── */
-export function Portfolio() {
-  const [open, setOpen] = useState(null);
+// Portfolio copy, categories, logos and images all come from content/portfolio.json
+const PF_TAB_COLORS = { pink: 'var(--pink)', mint: 'var(--mint)', pinkLight: 'var(--pink-soft)', grey: 'var(--grey-2)' };
+const PF_LOGO_FILES = new Set(__PORTFOLIO_LOGOS__);  // logo files that exist (see vite.config.js)
+const PF_SWAP_MS = 400;                               // close-then-open delay when switching folders
+const pfReducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+function PortfolioLogo({ logo }) {
+  if (!PF_LOGO_FILES.has(logo.src)) {
+    // Logo file not added yet — show the collaborator name in its place
+    return <span className="pf-logo pf-logo-text">{logo.name}</span>;
+  }
+  const mono = logo.src.replace(/\.png$/, '-mono.png');
   return (
-    <div className="page" data-screen-label="04 Portfolio">
-      <div className="page-eyebrow">Portfolio</div>
-      <h1 className="page-title">Selected Work</h1>
-      <p className="page-lede">
-        Projects we've built with partners across cultural heritage, media, research and
-        public broadcasting.
-      </p>
-      {PORTFOLIO_PAGE_ITEMS.length > 0 ? (
-        <div className="portfolio-list">
-          {PORTFOLIO_PAGE_ITEMS.map((w, i) => (
-            <div
-              key={w.title}
-              className={`work-row ${open === i ? 'open' : ''}`}
-              onClick={() => setOpen(open === i ? null : i)}
-            >
-              <div className="wthumb">
-                <img src={PROJECT_IMGS[w.img]} alt={w.title} className="wthumb-img" />
-              </div>
-              <div className="wtitle">{w.title}</div>
-              <div className="wpartner">{w.partner}</div>
-              <div className="wyear">{w.year}</div>
-              <div className="wdesc">{w.desc}</div>
-              <div className="wexp">{open === i ? '— close' : '— read'}</div>
-            </div>
-          ))}
+    <span className="pf-logo">
+      <img className="pf-logo-mono" src={PF_LOGO_FILES.has(mono) ? mono : logo.src} alt={logo.name} />
+      <img className="pf-logo-colour" src={logo.src} alt="" aria-hidden="true" />
+    </span>
+  );
+}
+
+export function Portfolio({ onNavigate }) {
+  const { intro, labels, categories, projects, cta } = portfolio;
+  const [open, setOpen] = useState(null);    // id of the folder currently open
+  const [panel, setPanel] = useState(null);  // id whose content the panel holds (lags `open` while closing)
+  const [hover, setHover] = useState(null);
+  const [filter, setFilter] = useState(null);
+  const [cols, setCols] = useState(3);
+  const pageRef = useRef(null);
+  const folderRefs = useRef({});
+  const swapTimer = useRef(null);
+
+  // Columns follow the page's own width (the side menu takes part of the viewport)
+  useEffect(() => {
+    const el = pageRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.clientWidth;
+      setCols(w >= 1100 ? 3 : w >= 680 ? 2 : 1);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => { ro.disconnect(); clearTimeout(swapTimer.current); };
+  }, []);
+
+  const closeFolder = (returnFocus) => {
+    clearTimeout(swapTimer.current);
+    const id = open;
+    setOpen(null);
+    if (returnFocus && folderRefs.current[id]) folderRefs.current[id].focus();
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => { if (e.key === 'Escape') closeFolder(true); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  // Single column: bring the panel's top into view once it starts opening
+  useEffect(() => {
+    if (!open || cols !== 1) return;
+    const page = pageRef.current;
+    const region = page && page.querySelector(`[data-panel-for~="${open}"]`);
+    if (!region) return;
+    const top = region.getBoundingClientRect().top - page.getBoundingClientRect().top;
+    if (top < 80 || top > page.clientHeight - 200) {
+      page.scrollTo({ top: page.scrollTop + top - 96, behavior: pfReducedMotion() ? 'auto' : 'smooth' });
+    }
+  }, [open, cols]);
+
+  const toggle = (id) => {
+    clearTimeout(swapTimer.current);
+    if (open === id) { setOpen(null); return; }
+    if (open) {
+      // Close the current folder first, then open the next one
+      setOpen(null);
+      swapTimer.current = setTimeout(() => { setOpen(id); setPanel(id); }, pfReducedMotion() ? 0 : PF_SWAP_MS);
+    } else { setOpen(id); setPanel(id); }
+  };
+
+  const pickFilter = (val) => {
+    setFilter(val);
+    // An open folder that the new filter ghosts gets closed
+    const cur = projects.find(p => p.id === open);
+    if (val && cur && !cur.categories.includes(val)) closeFolder(false);
+  };
+
+  const rows = [];
+  for (let i = 0; i < projects.length; i += cols) rows.push(projects.slice(i, i + cols));
+  const collaborators = new Set(projects.flatMap(p => p.logos.map(l => l.name))).size;
+
+  return (
+    <div className="page pf-page" data-screen-label="04 Portfolio" ref={pageRef}>
+      <div className="pf-head">
+        <div className="pf-head-text">
+          <div className="page-eyebrow">{intro.eyebrow}</div>
+          <h1 className="page-title">{intro.title}</h1>
+          <p className="page-lede">{intro.lede}</p>
         </div>
-      ) : (
-        <p className="page-lede" style={{ opacity: .6 }}>
-           More case studies coming soon.
-        </p>
-      )}
+        <span className="pf-counter">
+          {projects.length} {labels.projects} · {collaborators} {labels.collaborators}
+        </span>
+      </div>
+
+      <div className="pf-chips" role="group" aria-label={labels.filterGroup}>
+        {[{ label: labels.all, val: null }, ...categories.map(c => ({ label: c, val: c }))].map(c => {
+          const on = filter === c.val;
+          return (
+            <button key={c.label} type="button" className={`pf-chip ${on ? 'on' : ''}`} aria-pressed={on}
+              onClick={() => pickFilter(on ? null : c.val)}>
+              {c.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="pf-rows">
+        {rows.map((items, ri) => {
+          const openInRow = items.some(f => f.id === open);
+          const p = items.find(f => f.id === panel);
+          const isOpen = !!p && open === p.id;
+          const panelId = `pf-panel-${ri}`;
+          return (
+            <div key={ri} className="pf-row">
+              <div className="pf-grid" style={{ gridTemplateColumns: `repeat(${cols},minmax(0,1fr))` }}>
+                {items.map(f => {
+                  const o = open === f.id;
+                  const filteredOut = !!filter && !f.categories.includes(filter);
+                  const ghost = filteredOut || (openInRow && !o);
+                  const cls = ['pf-folder', o && 'open', hover === f.id && !o && !ghost && 'hover',
+                    ghost && 'ghost', filteredOut && 'filtered'].filter(Boolean).join(' ');
+                  return (
+                    <div key={f.id} className="pf-cell">
+                      <button
+                        type="button"
+                        ref={el => { if (el) folderRefs.current[f.id] = el; }}
+                        className={cls}
+                        aria-expanded={o}
+                        aria-controls={panelId}
+                        disabled={filteredOut}
+                        onClick={() => toggle(f.id)}
+                        onMouseEnter={() => setHover(f.id)}
+                        onMouseLeave={() => setHover(s => (s === f.id ? null : s))}
+                        onFocus={() => setHover(f.id)}
+                        onBlur={() => setHover(s => (s === f.id ? null : s))}
+                        style={{ '--tab': PF_TAB_COLORS[f.tabColor] || PF_TAB_COLORS.grey }}
+                      >
+                        <span className="pf-tab" aria-hidden="true" />
+                        <span className="pf-back" aria-hidden="true" />
+                        <span className="pf-papers" aria-hidden="true">
+                          <span className="pf-paper p1" />
+                          <span className="pf-paper p2" />
+                          <span className="pf-paper p3">
+                            <span className="pf-line l0" />
+                            <span className="pf-line l1" />
+                            <span className="pf-line l2" />
+                          </span>
+                        </span>
+                        <span className="pf-face">
+                          <span className="pf-logos">
+                            {f.logos.map(l => <PortfolioLogo key={l.name} logo={l} />)}
+                          </span>
+                          <span className="pf-name">{f.title}</span>
+                          <span className="pf-meta">
+                            <span className="pf-year">{f.year}</span>
+                            <span className={`pf-status ${f.status.toLowerCase()}`}>{f.status}</span>
+                          </span>
+                        </span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div id={panelId} role="region" aria-labelledby={`${panelId}-title`}
+                data-panel-for={items.map(f => f.id).join(' ')}
+                className={`pf-panel-wrap ${isOpen ? 'open' : ''}`}>
+                <div className="pf-panel-clip" aria-hidden={!isOpen}>
+                  {p && (
+                    <div className="pf-panel" style={{ '--tab': PF_TAB_COLORS[p.tabColor] || PF_TAB_COLORS.grey }}>
+                      <div className="pf-panel-head">
+                        <span className="pf-dot" aria-hidden="true" />
+                        <h2 id={`${panelId}-title`} className="pf-panel-name">{p.title}</h2>
+                        <span className="pf-panel-year">{p.year}</span>
+                      </div>
+                      <div className="pf-sheet">
+                        <ul className="pf-cats">
+                          {p.categories.map(c => <li key={c} className="pf-cat">{c}</li>)}
+                        </ul>
+                        <div className="pf-desc">
+                          {p.description.map((para, i) => <p key={i}>{para}</p>)}
+                        </div>
+                        <ul className="pf-highlights">
+                          {p.highlights.map(h => <li key={h} className="pf-highlight">{h}</li>)}
+                        </ul>
+                        <div className="pf-images">
+                          {p.images.map(img => (
+                            <picture key={img.src} className="pf-image">
+                              <source srcSet={img.src} type="image/svg+xml" />
+                              <img src={img.src.replace(/\.svg$/, '.png')} alt={img.alt} width="960" height="600" loading="lazy" />
+                            </picture>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <section className="pf-cta">
+        <h2>{cta.title}</h2>
+        {onNavigate && (
+          <button type="button" className="pf-cta-btn" onClick={() => onNavigate('contact')}>{cta.link} →</button>
+        )}
+      </section>
     </div>
   );
 }

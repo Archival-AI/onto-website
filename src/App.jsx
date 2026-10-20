@@ -78,7 +78,7 @@ export default function App() {
     switch (id) {
       case 'home':      return <Home tweaks={t} />
       case 'bel':       return <BEL />
-      case 'portfolio': return <Portfolio />
+      case 'portfolio': return <Portfolio onNavigate={go} />
       case 'blog':      return <Blog />
       case 'manifesto': return <Manifesto />
       case 'about':     return <About />

@@ -85,11 +85,15 @@ function ParticleLogo({ src, onMeasure }) {
       if (onMeasure) {
         const extents = [];
         let maxExtent = 0;
+        // Ink bounds of the whole logo, so surrounding text can line up with its real edges
+        const logo = { left: W, right: 0, top: H, bottom: 0 };
         for (let x = 0; x < W; x++) {
           if (colMinY[x] !== -1) {
             const ext = colMaxY[x] - colMinY[x];
             extents.push({ x: x + (colMinY[x]/9), ext, top: colMinY[x], bottom: colMaxY[x] });
             if (ext > maxExtent) maxExtent = ext;
+            logo.left = Math.min(logo.left, x); logo.right = Math.max(logo.right, x + 1);
+            logo.top = Math.min(logo.top, colMinY[x]); logo.bottom = Math.max(logo.bottom, colMaxY[x] + 1);
           }
         }
         const thinThresh = maxExtent * 0.3;
@@ -113,19 +117,11 @@ function ParticleLogo({ src, onMeasure }) {
             if (!bestRun || width > (bestRun.endX - bestRun.startX)) bestRun = curRun;
           }
         }
-        if (bestRun && (bestRun.endX - bestRun.startX) > gap * 4) {
-          const avg = (arr) => arr.reduce((a, b) => a + b, 0) / arr.length;
-          onMeasure({
-            left: bestRun.startX,
-            right: bestRun.endX,
-            top: avg(bestRun.tops),
-            bottom: avg(bestRun.bottoms),
-            canvasW: W,
-            canvasH: H,
-          });
-        } else {
-          onMeasure(null);
-        }
+        const avg = (arr) => arr.reduce((a, b) => a + b, 0) / arr.length;
+        const bar = bestRun && (bestRun.endX - bestRun.startX) > gap * 4
+          ? { left: bestRun.startX, right: bestRun.endX, top: avg(bestRun.tops), bottom: avg(bestRun.bottoms) }
+          : null;
+        onMeasure(logo.right > logo.left ? { bar, logo, canvasW: W, canvasH: H } : null);
       }
     };
 
@@ -224,10 +220,31 @@ function useTypewriter(words) {
   return text;
 }
 
+const prefersReducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+function useMediaQuery(query) {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const onChange = () => setMatches(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [query]);
+  return matches;
+}
+
 /* ─────────────────── Home ─────────────────── */
+const HOME_TAGLINE = 'A media lab at the intersection of art, archives and artificial intelligence.';
+// Mobile: two near-equal lines, sized so the longer one spans the logo; justify then barely stretches
+const HOME_TAGLINE_LINES = ['A media lab at the intersection of art,', 'archives and artificial intelligence.'];
+const HOME_TAGLINE_PX = 18;   // desktop tagline size; shrinks only if one line wouldn't fit
+
 export function Home({ tweaks }) {
   const twText = useTypewriter(WORDS);
-  const [barRect, setBarRect] = useState(null);
+  const [geo, setGeo] = useState(null);   // logo ink bounds + underscore bar, from ParticleLogo
+  const [fit, setFit] = useState(null);   // text sizes fitted to that geometry
+  const mobile = useMediaQuery('(max-width: 767px)');
 
   const variantClasses = [
     tweaks.typeScale === 'monumental' ? 'type-monumental'
@@ -236,32 +253,75 @@ export function Home({ tweaks }) {
       : tweaks.logoTreatment === 'mark' ? 'logo-inline-mark' : '',
   ].join(' ');
 
-  // Position the typewriter using the bar's real measured geometry so it
-  // always sits just above the underscore, regardless of container size.
-  const twStyle = barRect
-    ? {
-        left: `${barRect.left}px`,
-        bottom: `${barRect.canvasH - barRect.top + 4}px`,
-        right: 'auto',
-      }
-    : undefined;
+  // Fit "we are", the typewriter and the tagline to the logo's measured edges
+  // (canvas text metrics give the real ink width, so edges line up exactly).
+  useEffect(() => {
+    if (!geo) { setFit(null); return; }
+    let alive = true;
+    const measure = () => {
+      const ctx = document.createElement('canvas').getContext('2d');
+      const family = getComputedStyle(document.body).fontFamily;
+      const metrics = (text, weight) => {
+        ctx.font = `${weight} 100px ${family}`;
+        const m = ctx.measureText(text);
+        return { ink: m.actualBoundingBoxLeft + m.actualBoundingBoxRight, inkLeft: -m.actualBoundingBoxLeft, adv: m.width };
+      };
+      const { logo, bar, canvasW } = geo;
+      const logoW = logo.right - logo.left;
+      const we = metrics('we are', 400);
+      const weSize = (100 * logoW) / we.ink;
+      // Widest typewriter word (+ caret: .045em wide, .06em margin) between the bar start and the logo's right edge
+      const twAdv = Math.max(...WORDS.map(w => metrics(w, 600).adv)) + 10.5;
+      const twMax = (100 * (logo.right - (bar ? bar.left : logo.left))) / twAdv;
+      const tagSize = Math.min(HOME_TAGLINE_PX, (100 * (canvasW - logo.left)) / metrics(HOME_TAGLINE, 400).adv);
+      const tagMobileSize = (100 * logoW) / Math.max(...HOME_TAGLINE_LINES.map(l => metrics(l, 400).adv));
+      if (alive) setFit({ weSize, weInkLeft: (we.inkLeft * weSize) / 100, twMax, tagSize, tagMobileSize });
+    };
+    document.fonts.ready.then(measure);
+    return () => { alive = false; };
+  }, [geo]);
+
+  const logo = geo && geo.logo;
+  const bar = geo && geo.bar;
+  // "we are": desktop keeps its size and sits just above the logo's left edge;
+  // mobile scales it to exactly the logo's width.
+  const weSize = fit && mobile ? fit.weSize : null;
+  const weStyle = logo && fit ? {
+    fontSize: weSize ? `${weSize}px` : undefined,
+    letterSpacing: weSize ? 0 : undefined,
+    marginLeft: `${logo.left - (weSize ? fit.weInkLeft : 0)}px`,
+    marginBottom: `${-logo.top + (weSize ? weSize * 0.06 : 10)}px`,
+  } : undefined;
+  // Typewriter sits just above the underscore and never runs past the logo's right edge
+  const twStyle = bar ? {
+    left: `${bar.left}px`,
+    bottom: `${geo.canvasH - bar.top + 4}px`,
+    right: 'auto',
+  } : undefined;
+  const twTextStyle = fit ? { fontSize: `min(0.4em, ${fit.twMax}px)` } : undefined;
+  // Tagline: one line on desktop; on mobile, justified to the logo's left and right edges
+  const subStyle = logo && fit ? (mobile
+    ? { marginLeft: `${logo.left}px`, width: `${logo.right - logo.left}px`, maxWidth: 'none', fontSize: `${fit.tagMobileSize}px` }
+    : { marginLeft: `${logo.left}px`, fontSize: `${fit.tagSize}px` }) : undefined;
 
   return (
     <div className={`page home in ${variantClasses}`} data-screen-label="01 Home">
       <div className="home-inner">
 
         <h1 className="hero">
-          <span className="we">we are</span>
+          <span className="we" style={weStyle}>we are</span>
           <span className="particle-wrap">
-            <ParticleLogo src={ontoLogo} onMeasure={setBarRect} />
+            <ParticleLogo src={ontoLogo} onMeasure={setGeo} />
             <span className="typewriter" style={twStyle}>
-              <span className="tw-text">{twText}<span className="tw-caret" /></span>
+              <span className="tw-text" style={twTextStyle}>{twText}<span className="tw-caret" /></span>
             </span>
           </span>
         </h1>
 
-        <p className="hero-sub">
-          A media lab at the intersection of art, archives and artificial intelligence.
+        <p className="hero-sub" style={subStyle}>
+          {mobile && fit
+            ? HOME_TAGLINE_LINES.map((l, i) => <span key={i} className="hero-sub-line">{l}</span>)
+            : HOME_TAGLINE}
         </p>
 
       </div>
@@ -460,7 +520,8 @@ function TeamCarousel({ people }) {
 const PF_TAB_COLORS = { pink: 'var(--pink)', mint: 'var(--mint)', pinkLight: 'var(--pink-soft)', grey: 'var(--grey-2)' };
 const PF_LOGO_FILES = new Set(__PORTFOLIO_LOGOS__);  // logo files that exist (see vite.config.js)
 const PF_SWAP_MS = 400;                               // close-then-open delay when switching folders
-const pfReducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+const PF_PANEL_MS = 420;                              // panel open transition (--pf-dur in CSS)
+const PF_SCROLL_MS = 650;                             // scroll-to-panel after opening
 
 function PortfolioLogo({ logo }) {
   if (!PF_LOGO_FILES.has(logo.src)) {
@@ -515,17 +576,41 @@ export function Portfolio({ onNavigate }) {
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
-  // Single column: bring the panel's top into view once it starts opening
+  // Opening a folder scrolls its panel's top to near the top of the viewport
+  // (below the fixed mobile menu button); reduced motion jumps instead.
   useEffect(() => {
-    if (!open || cols !== 1) return;
+    if (!open) return;
     const page = pageRef.current;
     const region = page && page.querySelector(`[data-panel-for~="${open}"]`);
     if (!region) return;
-    const top = region.getBoundingClientRect().top - page.getBoundingClientRect().top;
-    if (top < 80 || top > page.clientHeight - 200) {
-      page.scrollTo({ top: page.scrollTop + top - 96, behavior: pfReducedMotion() ? 'auto' : 'smooth' });
-    }
-  }, [open, cols]);
+    const fixedTop = parseFloat(getComputedStyle(page).getPropertyValue('--page-top')) || 0;
+    const offset = cols === 1 ? fixedTop + 8 : 32;
+    // The panel's top margin grows to 32px as it opens (instantly under reduced motion); aim for its final position
+    const marginToGo = 32 - (parseFloat(getComputedStyle(region).marginTop) || 0);
+    const target = page.scrollTop + region.getBoundingClientRect().top - page.getBoundingClientRect().top + marginToGo - offset;
+    // Animated per frame rather than scrollTo({behavior:'smooth'}): the panel is still growing,
+    // and a native smooth scroll would stop short at the page's current end.
+    const from = page.scrollTop;
+    const dur = prefersReducedMotion() ? 0 : PF_SCROLL_MS;
+    const t0 = performance.now();
+    let raf = 0;
+    const cancel = () => cancelAnimationFrame(raf);
+    const step = (t) => {
+      const p = dur ? Math.min(1, (t - t0) / dur) : 1;
+      page.scrollTop = from + (target - from) * (1 - Math.pow(1 - p, 3));
+      // keep nudging until the growing panel leaves room to reach the target
+      if (p < 1 || (Math.abs(page.scrollTop - target) > 1 && t - t0 < dur + PF_PANEL_MS)) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    // The reader takes over: stop steering
+    page.addEventListener('wheel', cancel, { passive: true, once: true });
+    page.addEventListener('touchstart', cancel, { passive: true, once: true });
+    return () => {
+      cancel();
+      page.removeEventListener('wheel', cancel);
+      page.removeEventListener('touchstart', cancel);
+    };
+  }, [open]);
 
   const toggle = (id) => {
     clearTimeout(swapTimer.current);
@@ -533,7 +618,7 @@ export function Portfolio({ onNavigate }) {
     if (open) {
       // Close the current folder first, then open the next one
       setOpen(null);
-      swapTimer.current = setTimeout(() => { setOpen(id); setPanel(id); }, pfReducedMotion() ? 0 : PF_SWAP_MS);
+      swapTimer.current = setTimeout(() => { setOpen(id); setPanel(id); }, prefersReducedMotion() ? 0 : PF_SWAP_MS);
     } else { setOpen(id); setPanel(id); }
   };
 
@@ -701,80 +786,209 @@ function BelReportButton({ onClick, variant = 'solid', children }) {
   );
 }
 
+/* ─────────────────── Scroll motion (BEL) ───────────────────
+   Calm, IntersectionObserver-driven: no scroll-jacking; transform + opacity only. */
+
+// Elements marked data-reveal fade/slide in once as they enter the page's viewport.
+// Stagger with style={{ '--d': '160ms' }}.
+function useReveal(rootRef) {
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const els = [...root.querySelectorAll('[data-reveal]')];
+    if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
+      els.forEach((el) => el.classList.add('is-in'));
+      return;
+    }
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
+    }), { root, threshold: 0.15, rootMargin: '0px 0px -6% 0px' });
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+}
+
+// Images marked data-parallax="0.08" drift slightly against the scroll. Only images on
+// screen are updated, at most once per frame; the shift stays inside the image's
+// overscan (it is scaled up a little) so its edges never show.
+function useParallax(rootRef) {
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || prefersReducedMotion() || typeof IntersectionObserver === 'undefined') return;
+    const els = [...root.querySelectorAll('[data-parallax]')];
+    const onScreen = new Set();
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const rootTop = root.getBoundingClientRect().top;
+      const mid = root.clientHeight / 2;
+      onScreen.forEach((el) => {
+        const r = el.parentElement.getBoundingClientRect();
+        const off = r.top - rootTop + r.height / 2 - mid;
+        const max = r.height * 0.035;
+        const y = Math.max(-max, Math.min(max, -off * (parseFloat(el.dataset.parallax) || 0.08)));
+        el.style.transform = `translate3d(0,${y.toFixed(1)}px,0) scale(1.08)`;
+      });
+    };
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(update); };
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => (e.isIntersecting ? onScreen.add(e.target) : onScreen.delete(e.target)));
+      schedule();
+    }, { root });
+    els.forEach((el) => io.observe(el));
+    root.addEventListener('scroll', schedule, { passive: true });
+    return () => { io.disconnect(); root.removeEventListener('scroll', schedule); cancelAnimationFrame(raf); };
+  }, []);
+}
+
+/* Highlighter demo: a marker sweeps across the phrase, the pen appears at its end,
+   the AI explanation slides in, holds, then everything resets and loops. Runs only
+   while the box is on screen; reduced motion shows the final state. */
+const HL_STEPS = [['idle', 700], ['sweep', 950], ['pen', 380], ['gloss', 3400], ['out', 500]];
+
+function HighlighterDemo() {
+  const ref = useRef(null);
+  const [phase, setPhase] = useState(() => (prefersReducedMotion() ? 'static' : 'idle'));
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || prefersReducedMotion() || typeof IntersectionObserver === 'undefined') return;
+    let timer = 0, i = 0;
+    const run = () => {
+      const [name, ms] = HL_STEPS[i];
+      setPhase(name);
+      i = (i + 1) % HL_STEPS.length;
+      timer = setTimeout(run, ms);
+    };
+    const stop = () => { clearTimeout(timer); timer = 0; i = 0; setPhase('idle'); };
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) { if (!timer) run(); } else if (timer) stop();
+    }, { root: el.closest('.page'), threshold: 0.5 });
+    io.observe(el);
+    return () => { io.disconnect(); clearTimeout(timer); };
+  }, []);
+  return (
+    <div ref={ref} className={`hl-demo is-${phase}`}>
+      <p className="hl-sentence">
+        Suomen{' '}
+        <span className="hl-mark">
+          <span className="hl-ink" aria-hidden="true" />
+          <span className="hl-word">eduskunta päätti</span>
+          <svg className="hl-pen" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M13.6 4.2l6.2 6.2-8.3 8.3-4.5.3.3-4.5z" fill="var(--pink)" stroke="#2b1226" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M11.2 6.6l6.2 6.2" stroke="#2b1226" strokeWidth="1.4" />
+            <path d="M7 15l2 2" stroke="#2b1226" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+        </span>{' '}
+        uudesta laista…
+      </p>
+      <p className="hl-gloss">
+        <span className="hl-gloss-tag">AI explanation</span>
+        "eduskunta päätti" = the parliament decided (past tense)
+      </p>
+    </div>
+  );
+}
+
+function BelSectionHead({ num, title }) {
+  return (
+    <header className="bel-section-head" data-reveal="">
+      <span className="bel-section-num">{num}</span>
+      <h2 className="bel-section-title">{title}</h2>
+    </header>
+  );
+}
+
+const BEL_META = [
+  { label: 'In collaboration with', value: 'Keskisuomalainen Oyj & University of Helsinki' },
+  { label: 'Funded by', value: 'Media Industry Research Foundation of Finland' },
+  { label: 'Conducted', value: 'Jan – Jul 2026' },
+];
+// The municipal pilot paragraph + illustrations live in the portfolio content
+const BEL_PROJECT = portfolio.projects.find((p) => p.id === 'beyond-easy-language');
+
 export function BEL() {
   const [pdfOpen, setPdfOpen] = useState(false);
   const [level, setLevel] = useState('B1');
-  const [glossOpen, setGlossOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const pageRef = useRef(null);
+  const builtRef = useRef(null);
+  useReveal(pageRef);
+  useParallax(pageRef);
+
+  useEffect(() => {
+    const page = pageRef.current;
+    const onScroll = () => setScrolled(page.scrollTop > 24);
+    page.addEventListener('scroll', onScroll, { passive: true });
+    return () => page.removeEventListener('scroll', onScroll);
+  }, []);
+
   const LEVELS = [
     { id: 'A2', tone: 'tone-1' },
     { id: 'B1', tone: 'tone-2' },
     { id: 'B2', tone: 'tone-3' },
     { id: 'Original', tone: 'tone-4' },
   ];
+  const [readingImg, writingImg] = BEL_PROJECT ? BEL_PROJECT.images : [];
+  const reportButton = (variant) => (
+    <BelReportButton variant={variant} onClick={() => setPdfOpen(true)}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M1.5 12s3.8-7 10.5-7 10.5 7 10.5 7-3.8 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+      View Industry Report
+    </BelReportButton>
+  );
   return (
-    <div className="page bel-page snap-page" data-screen-label="BEL Project">
-      <section className="snap-screen bel-hero">
-        <div className="page-eyebrow">Current Research</div>
-        <h1 className="page-title">Beyond Easy Language</h1>
-        <p className="page-lede">
+    <div className="page bel-page" data-screen-label="BEL Project" ref={pageRef}>
+      {/* 1 — Hero: fills the screen (minus a strip where the next section peeks in) */}
+      <section className="bel-hero">
+        <div className="bel-hero-top">
+          <div className="page-eyebrow" data-reveal="">Current Research</div>
+          <h1 className="page-title" data-reveal="" style={{ '--d': '80ms' }}>Beyond Easy Language</h1>
+        </div>
+        <p className="bel-hero-lede" data-reveal="" style={{ '--d': '160ms' }}>
           Designing AI-simplified Easy Finnish News with Immigrant L2 Learners
         </p>
-
-        <div className="bel-top-row">
-          <div className="bel-tags">
-            <span className="bel-tag">In Collaboration with Keskisuomalainen Oyj &amp; University of Helsinki</span>
-            <span className="bel-tag">Funded by Media Industry Research Foundation of Finland</span>
-            <span className="bel-tag">Conducted Jan – Jul 2026</span>
-          </div>
-          <div className="bel-cta">
-            <BelReportButton variant="solid" onClick={() => setPdfOpen(true)}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M1.5 12s3.8-7 10.5-7 10.5 7 10.5 7-3.8 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
-              View Industry Report
-            </BelReportButton>
-            {/*
-                        <a className="bel-btn outline" href={belReportPdf} download="BEL Industry Report.pdf">
-              Download report
-            </a>
-             */}
-
-          </div>
+        <div className="bel-hero-foot">
+          <dl className="bel-meta">
+            {BEL_META.map((m, i) => (
+              <div key={m.label} className="bel-meta-item" data-reveal="" style={{ '--d': `${240 + i * 80}ms` }}>
+                <dt>{m.label}</dt>
+                <dd>{m.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="bel-cta" data-reveal="" style={{ '--d': '480ms' }}>{reportButton('solid')}</div>
         </div>
-{/*
-        <div className="bel-stats">
-          {BEL_STATS.map((s) => (
-            <div className="bel-stat" key={s.label}>
-              <div className="bel-stat-num">{s.num}</div>
-              <div className="bel-stat-label">{s.label}</div>
-            </div>
-          ))}
-        </div>
-  */}
-        <div className="bel-cols">
-          <div className="bel-card">
-            <span className="bel-eyebrow">The Problem</span>
-            <h2 className="bel-h2">Easy Language news stops helping right when learners need it most</h2>
-            <p className="bel-p">
-              Easy Finnish serves roughly 11–14% of Finland's population, but for language learners only during a short
-              window, between the A2 and B1 learning phases. Beyond that, Easy Language feels too simple, yet standard
-              language news is still too hard. Readers land in a limbo with no format made for them.
-            </p>
-          </div>
-          <div className="bel-card">
-            <span className="bel-eyebrow">The Idea</span>
-            <h2 className="bel-h2">Make difficulty a control held by the reader</h2>
-            <p className="bel-p">
-              Working with university students learning Finnish, we built two AI features for the local newspaper
-              Helsingin Uutiset. The goal was to ensure that every article can meet the reader at their level, with the
-              original always one tap away.
-            </p>
-          </div>
+        <div className={`scroll-cue-wrap ${scrolled ? 'is-hidden' : ''}`}>
+          <ScrollCue target={builtRef} />
         </div>
       </section>
 
-      <section className="snap-screen bel-second">
-        <span className="bel-eyebrow">What we built</span>
-        <div className="bel-cards">
-          <div className="bel-card">
+      {/* 2 — The problem / the idea (their tops peek in under the hero) */}
+      <section className="bel-cols">
+        <div className="bel-card" data-reveal="">
+          <span className="bel-eyebrow">The Problem</span>
+          <h2 className="bel-h2">Easy Language news stops helping right when learners need it most</h2>
+          <p className="bel-p">
+            Easy Finnish serves roughly 11–14% of Finland's population, but for language learners only during a short
+            window, between the A2 and B1 learning phases. Beyond that, Easy Language feels too simple, yet standard
+            language news is still too hard. Readers land in a limbo with no format made for them.
+          </p>
+        </div>
+        <div className="bel-card" data-reveal="" style={{ '--d': '120ms' }}>
+          <span className="bel-eyebrow">The Idea</span>
+          <h2 className="bel-h2">Make difficulty a control held by the reader</h2>
+          <p className="bel-p">
+            Working with university students learning Finnish, we built two AI features for the local newspaper
+            Helsingin Uutiset. The goal was to ensure that every article can meet the reader at their level, with the
+            original always one tap away.
+          </p>
+        </div>
+      </section>
+
+      {/* 3 — What we built */}
+      <section className="bel-section" ref={builtRef}>
+        <BelSectionHead num="01" title="What we built" />
+        <div className="bel-row">
+          <div className="bel-row-text" data-reveal="">
             <div className="bel-pill-row" role="group" aria-label="Reading level">
               {LEVELS.map((l) => (
                 <button
@@ -788,54 +1002,73 @@ export function BEL() {
                 </button>
               ))}
             </div>
-            <h3>The level selector</h3>
-            <p className="bel-p bel-p-sm">
+            <h3 className="bel-h3">The level selector</h3>
+            <p className="bel-p">
               Every article in four versions, three generated by an LLM and checked against 40 official Easy Finnish
               criteria. Shared paragraph structure lets readers hop between levels or to the original without
               losing their place.
             </p>
           </div>
-          <div className="bel-card">
-            <div className="bel-highlight-demo">
-              Suomen{' '}
-              <mark
-                tabIndex={0}
-                role="button"
-                aria-expanded={glossOpen}
-                onClick={() => setGlossOpen((o) => !o)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setGlossOpen((o) => !o); }
-                  if (e.key === 'Escape') setGlossOpen(false);
-                }}
-              >eduskunta päätti</mark>{' '}
-              uudesta laista…
-              <span className={`bel-gloss ${glossOpen ? 'is-open' : ''}`}>→ "eduskunta päätti" = the parliament decided (past tense)</span>
-            </div>
-            <h3>The highlighter</h3>
-            <p className="bel-p bel-p-sm">
+          {readingImg && (
+            <figure className="bel-figure" data-reveal="" style={{ '--d': '120ms' }}>
+              <img src={readingImg.src} alt={readingImg.alt} width="960" height="600" loading="lazy" data-parallax="0.08" />
+            </figure>
+          )}
+        </div>
+        <div className="bel-row bel-row-flip">
+          <div className="bel-row-text" data-reveal="">
+            <h3 className="bel-h3">The highlighter</h3>
+            <p className="bel-p">
               Select any word, phrase or paragraph and get an explanation tuned to your proficiency level such as grammar,
               vocabulary or content, with the full article as context.
             </p>
           </div>
+          <div className="bel-demo-card" data-reveal="" style={{ '--d': '120ms' }}>
+            <HighlighterDemo />
+          </div>
         </div>
+      </section>
 
-        <span className="bel-eyebrow">What we found</span>
-        <div className="bel-findings">
+      {/* 4 — What we found */}
+      <section className="bel-section">
+        <BelSectionHead num="02" title="What we found" />
+        <ol className="bel-findings">
           {BEL_FINDINGS.map((f, i) => (
-            <div key={i}>
-              <div className="bel-finding-bar" />
-              <p className="bel-p bel-p-sm">{f.text}</p>
-            </div>
+            <li key={i} className="bel-finding" data-reveal="" style={{ '--d': `${i * 120}ms` }}>
+              <span className="bel-finding-num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              <p className="bel-p">{f.text}</p>
+            </li>
           ))}
-        </div>
+        </ol>
+      </section>
 
-        <div className="bel-callout-ring">
+      {/* 5 — What's next: the municipal pilot */}
+      {BEL_PROJECT && (
+        <section className="bel-section">
+          <BelSectionHead num="03" title="What's next" />
+          <div className="bel-row">
+            <div className="bel-row-text" data-reveal="">
+              <p className="bel-p bel-p-lead">{BEL_PROJECT.description[2]}</p>
+            </div>
+            {writingImg && (
+              <figure className="bel-figure" data-reveal="" style={{ '--d': '120ms' }}>
+                <img src={writingImg.src} alt={writingImg.alt} width="960" height="600" loading="lazy" data-parallax="0.08" />
+              </figure>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* 6 — For newsrooms */}
+      <section className="bel-section bel-end">
+        <div className="bel-callout-ring" data-reveal="">
           <div className="bel-callout">
             <span className="bel-eyebrow">For newsrooms</span>
             <p>
               Cover real current issues, not just "immigrant topics". Simplify everything, keep it free, and always
               keep the original one tap away. Above all: give readers control over the simplification.
             </p>
+            <div className="bel-callout-cta">{reportButton('outline-light')}</div>
           </div>
         </div>
       </section>
@@ -1112,7 +1345,7 @@ export function Manifesto() {
     <div className="page man-page" data-screen-label="Manifesto">
       <div className="page-eyebrow">Our Values</div>
       <h1 className="page-title">The Critical AI Engineering Manifesto</h1>
-      <p className="man-byline">By Vertti Luostarinen · annotated by Lù Chén</p>
+      <p className="man-byline">By Vertti Luostarinen · annotated by <span className="man-byline-lu">Lù Chén</span></p>
       <p className="man-hint">
         <span className="man-hint-avatar" style={{ backgroundImage: `url(${luPhoto})` }} />
         Hover the green-marked passages to read Lù's margin notes.
@@ -1155,7 +1388,7 @@ export function Manifesto() {
    Image Trail Effects, demo 1). Tweak the constants below; size is the CSS var
    --trail-img-w on .trail-layer. */
 const TRAIL_DISTANCE = 90;    // px the cursor must travel before the next image spawns
-const TRAIL_MAX_VISIBLE = 7;  // never more than this many images on screen
+const TRAIL_MAX_VISIBLE = 12;  // never more than this many images on screen
 const TRAIL_LIFETIME = 900;   // ms for one image to appear + fade out
 
 function ImageTrail({ images, active }) {
@@ -1227,10 +1460,33 @@ function ImageTrail({ images, active }) {
   return <div className="trail-layer" ref={layerRef} aria-hidden="true" />;
 }
 
+/* "Scroll" cue at the bottom of a first screen; scrolls its page to `target` */
+function ScrollCue({ target, label = 'Scroll' }) {
+  const scrollDown = (e) => {
+    const page = e.currentTarget.closest('.page');
+    const el = target && target.current;
+    if (!page || !el) return;
+    const top = el.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop;
+    page.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  };
+  return (
+    <button type="button" className="scroll-cue" onClick={scrollDown} aria-label={`${label} to the next section`}>
+      <span className="scroll-cue-label">{label}</span>
+      <svg className="scroll-cue-arrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 4v15M5.5 12.5 12 19l6.5-6.5" />
+      </svg>
+    </button>
+  );
+}
+
+
 export function About() {
   const [openProject, setOpenProject] = useState(null);
   const [trailOn, setTrailOn] = useState(false);
+  const [covered, setCovered] = useState(false);    // second section fully over the first: pause the carousel
+  const [scrolled, setScrolled] = useState(false);  // hides the scroll cue
   const projectsRef = useRef(null);
+  const heroRef = useRef(null);
   const trailImages = TEAM.map((t) => t.img);
 
   // The trail is only active while the Selected Work panel is on screen.
@@ -1239,22 +1495,42 @@ export function About() {
     if (!el || typeof IntersectionObserver === 'undefined') return;
     const root = el.closest('.page');
     const io = new IntersectionObserver(
-      ([entry]) => setTrailOn(entry.intersectionRatio > 0.45),
-      { root, threshold: [0, 0.45, 0.6, 1] }
+      ([entry]) => {
+        setTrailOn(entry.intersectionRatio > 0.45);
+        setCovered(entry.intersectionRatio > 0.9);
+      },
+      { root, threshold: [0, 0.45, 0.9, 1] }
     );
     io.observe(el);
-    return () => io.disconnect();
+    const onScroll = () => setScrolled(root.scrollTop > 24);
+    root.addEventListener('scroll', onScroll, { passive: true });
+    return () => { io.disconnect(); root.removeEventListener('scroll', onScroll); };
+  }, []);
+
+  // The first screen is sticky so the second slides over it. When it is taller than the
+  // viewport, stick at a negative offset so its bottom is reached before it gets covered.
+  useEffect(() => {
+    const hero = heroRef.current;
+    if (!hero || typeof ResizeObserver === 'undefined') return;
+    const page = hero.closest('.page');
+    const fit = () => { hero.style.top = `${Math.min(0, page.clientHeight - hero.offsetHeight)}px`; };
+    const ro = new ResizeObserver(fit);
+    ro.observe(hero);
+    ro.observe(page);
+    return () => ro.disconnect();
   }, []);
 
   return (
-    <div className="page about-page" data-screen-label="About Us">
+    <div className={`page about-page ${covered ? 'is-covered' : ''}`} data-screen-label="About Us">
       <ImageTrail images={trailImages} active={trailOn} />
 
-      <div className="about-hero">
+      <div className="about-hero" ref={heroRef}>
+        <header className="about-head">
+          <div className="page-eyebrow">About Us</div>
+          <h1 className="page-title">Our Story</h1>
+        </header>
         <div className="about-grid">
           <div className="about-body">
-            <div className="page-eyebrow">About Us</div>
-            <h1 className="page-title">Our Story</h1>
             <p>Founded by three artist-developers, <Onto /> builds tools and experiences that connect creative practice with structured data.</p>
             <p>We work across commercial and artistic projects, from AI-driven archive systems to interactive installations. Having collaborated on numerous joint exhibitions and research projects, we bring an interdisciplinary mindset to every partnership.</p>
             <p>Thanks to this hybrid background, <Onto /> can design and deliver projects that span technology, culture, and design. We're always open to new collaborations with brands, institutions, and studios that share a curiosity for meaningful, data-driven storytelling.</p>
@@ -1262,10 +1538,13 @@ export function About() {
           </div>
           <TeamCarousel people={TEAM} />
         </div>
+        <div className={`scroll-cue-wrap ${scrolled ? 'is-hidden' : ''}`}>
+          <ScrollCue target={projectsRef} />
+        </div>
       </div>
 
       <div className="about-projects" ref={projectsRef}>
-        <h2 className="page-title about-projects-title">Selected Work</h2>
+        <h2 className="page-title about-projects-title">Previous Work</h2>
         <div className="portfolio-list">
           {PORTFOLIO.map((w, i) => (
             <div

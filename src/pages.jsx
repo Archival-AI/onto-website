@@ -523,10 +523,14 @@ const PF_SWAP_MS = 400;                               // close-then-open delay w
 const PF_PANEL_MS = 420;                              // panel open transition (--pf-dur in CSS)
 const PF_SCROLL_MS = 650;                             // scroll-to-panel after opening
 
-function PortfolioLogo({ logo }) {
+// `colour`: full colour only (the opened panel); otherwise mono, swapping to colour on hover/open
+function PortfolioLogo({ logo, colour = false }) {
   if (!PF_LOGO_FILES.has(logo.src)) {
     // Logo file not added yet — show the collaborator name in its place
     return <span className="pf-logo pf-logo-text">{logo.name}</span>;
+  }
+  if (colour) {
+    return <span className="pf-logo"><img src={logo.src} alt={logo.name} /></span>;
   }
   const mono = logo.src.replace(/\.png$/, '-mono.png');
   return (
@@ -728,20 +732,29 @@ export function Portfolio({ onNavigate }) {
                         <span className="pf-panel-year">{p.year}</span>
                       </div>
                       <div className="pf-sheet">
-                        <ul className="pf-cats">
-                          {p.categories.map(c => <li key={c} className="pf-cat">{c}</li>)}
-                        </ul>
-                        <div className="pf-desc">
-                          {p.description.map((para, i) => <p key={i}>{para}</p>)}
+                        <div className="pf-sheet-text">
+                          <span className="pf-logos pf-panel-logos">
+                            {p.logos.map(l => <PortfolioLogo key={l.name} logo={l} colour />)}
+                          </span>
+                          <ul className="pf-cats">
+                            {p.categories.map(c => <li key={c} className="pf-cat">{c}</li>)}
+                          </ul>
+                          <p className="pf-challenge">{p.challenge}</p>
+                          <ul className="pf-did">
+                            {p.whatWeDid.map(item => (
+                              <li key={item.title} className="pf-did-item">
+                                <h3 className="pf-did-title">{item.title}</h3>
+                                <p className="pf-did-text">{item.text}</p>
+                              </li>
+                            ))}
+                          </ul>
                         </div>
-                        <ul className="pf-highlights">
-                          {p.highlights.map(h => <li key={h} className="pf-highlight">{h}</li>)}
-                        </ul>
+                        {/* Transparent, tightly cropped illustrations: no frame or background */}
                         <div className="pf-images">
                           {p.images.map(img => (
                             <picture key={img.src} className="pf-image">
                               <source srcSet={img.src} type="image/svg+xml" />
-                              <img src={img.src.replace(/\.svg$/, '.png')} alt={img.alt} width="960" height="600" loading="lazy" />
+                              <img src={img.src.replace(/\.svg$/, '.png')} alt={img.alt} />
                             </picture>
                           ))}
                         </div>
@@ -809,8 +822,8 @@ function useReveal(rootRef) {
 }
 
 // Images marked data-parallax="0.08" drift slightly against the scroll. Only images on
-// screen are updated, at most once per frame; the shift stays inside the image's
-// overscan (it is scaled up a little) so its edges never show.
+// screen are updated, at most once per frame; the shift is capped to a few % of the
+// image's height so it stays subtle.
 function useParallax(rootRef) {
   useEffect(() => {
     const root = rootRef.current;
@@ -827,7 +840,7 @@ function useParallax(rootRef) {
         const off = r.top - rootTop + r.height / 2 - mid;
         const max = r.height * 0.035;
         const y = Math.max(-max, Math.min(max, -off * (parseFloat(el.dataset.parallax) || 0.08)));
-        el.style.transform = `translate3d(0,${y.toFixed(1)}px,0) scale(1.08)`;
+        el.style.transform = `translate3d(0,${y.toFixed(1)}px,0)`;
       });
     };
     const schedule = () => { if (!raf) raf = requestAnimationFrame(update); };
@@ -1011,7 +1024,7 @@ export function BEL() {
           </div>
           {readingImg && (
             <figure className="bel-figure" data-reveal="" style={{ '--d': '120ms' }}>
-              <img src={readingImg.src} alt={readingImg.alt} width="960" height="600" loading="lazy" data-parallax="0.08" />
+              <img src={readingImg.src} alt={readingImg.alt} loading="lazy" data-parallax="0.08" />
             </figure>
           )}
         </div>
@@ -1048,11 +1061,19 @@ export function BEL() {
           <BelSectionHead num="03" title="What's next" />
           <div className="bel-row">
             <div className="bel-row-text" data-reveal="">
-              <p className="bel-p bel-p-lead">{BEL_PROJECT.description[2]}</p>
+              {/* the tools beyond the reading assistant, and where the work goes next */}
+              <ul className="bel-next">
+                {BEL_PROJECT.whatWeDid.slice(1).map((item) => (
+                  <li key={item.title}>
+                    <h3 className="bel-h3">{item.title}</h3>
+                    <p className="bel-p">{item.text}</p>
+                  </li>
+                ))}
+              </ul>
             </div>
             {writingImg && (
               <figure className="bel-figure" data-reveal="" style={{ '--d': '120ms' }}>
-                <img src={writingImg.src} alt={writingImg.alt} width="960" height="600" loading="lazy" data-parallax="0.08" />
+                <img src={writingImg.src} alt={writingImg.alt} loading="lazy" data-parallax="0.08" />
               </figure>
             )}
           </div>

@@ -1,5 +1,5 @@
 // Pages — Home + inner pages
-import React, { useState, useEffect, useRef, useId } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef, useId } from 'react'
 import { createPortal } from 'react-dom'
 import { WORDS, PORTFOLIO, BLOG, BLOG_TAGS, TEAM, SERVICES } from './data'
 import portfolio from './content/portfolio.json'
@@ -443,7 +443,7 @@ function TeamCarousel({ people }) {
             <div className="tc-card-ring">
               <div className="tc-card-inner">
                 <div className="tc-photo" style={{ backgroundImage: `url(${c.img})` }} />
-                <div className="tc-sheen" />
+                <div className="sheen" />
                 <div className="tc-social">
                   <a
                     href={c.link}
@@ -541,8 +541,15 @@ function PortfolioLogo({ logo, colour = false }) {
   );
 }
 
+// Projects marked "hidden" in the JSON are left out everywhere, counts included.
+// TODO: re-enable Kalevala once content permission is confirmed (remove its "hidden" flag)
+const PF_PROJECTS = portfolio.projects.filter(p => !p.hidden);
+// Only offer filters that still match a visible project
+const PF_CATEGORIES = portfolio.categories.filter(c => PF_PROJECTS.some(p => p.categories.includes(c)));
+
 export function Portfolio({ onNavigate }) {
-  const { intro, labels, categories, projects, cta } = portfolio;
+  const { intro, labels, cta } = portfolio;
+  const projects = PF_PROJECTS, categories = PF_CATEGORIES;
   const [open, setOpen] = useState(null);    // id of the folder currently open
   const [panel, setPanel] = useState(null);  // id whose content the panel holds (lags `open` while closing)
   const [hover, setHover] = useState(null);
@@ -736,9 +743,6 @@ export function Portfolio({ onNavigate }) {
                           <span className="pf-logos pf-panel-logos">
                             {p.logos.map(l => <PortfolioLogo key={l.name} logo={l} colour />)}
                           </span>
-                          <ul className="pf-cats">
-                            {p.categories.map(c => <li key={c} className="pf-cat">{c}</li>)}
-                          </ul>
                           <p className="pf-challenge">{p.challenge}</p>
                           <ul className="pf-did">
                             {p.whatWeDid.map(item => (
@@ -749,14 +753,21 @@ export function Portfolio({ onNavigate }) {
                             ))}
                           </ul>
                         </div>
-                        {/* Transparent, tightly cropped illustrations: no frame or background */}
-                        <div className="pf-images">
-                          {p.images.map(img => (
-                            <picture key={img.src} className="pf-image">
-                              <source srcSet={img.src} type="image/svg+xml" />
-                              <img src={img.src.replace(/\.svg$/, '.png')} alt={img.alt} />
-                            </picture>
-                          ))}
+                        {/* Right column: tags above the illustrations (transparent, tightly cropped: no frame) */}
+                        <div className="pf-aside">
+                          <ul className="pf-cats">
+                            {p.categories.map(c => <li key={c} className="pf-cat">{c}</li>)}
+                          </ul>
+                          <div className="pf-images">
+                            {p.images.map(img => (
+                              <AnimatedIllustration key={img.src} className="pf-image" src={img.src} alt={img.alt}>
+                                <picture>
+                                  <source srcSet={img.src} type="image/svg+xml" />
+                                  <img src={img.src.replace(/\.svg$/, '.png')} alt={img.alt} />
+                                </picture>
+                              </AnimatedIllustration>
+                            ))}
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -795,6 +806,7 @@ function BelReportButton({ onClick, variant = 'solid', children }) {
   return (
     <button className={`bel-btn ${variant}`} onClick={onClick} type="button">
       {children}
+      <span className="sheen" aria-hidden="true" />
     </button>
   );
 }
@@ -821,37 +833,90 @@ function useReveal(rootRef) {
   }, []);
 }
 
-// Images marked data-parallax="0.08" drift slightly against the scroll. Only images on
-// screen are updated, at most once per frame; the shift is capped to a few % of the
-// image's height so it stays subtle.
-function useParallax(rootRef) {
+/* Illustrations animate inside the drawing instead of moving with the scroll. The SVG is
+   inlined so its parts can move: text lines and highlights sweep in from the left like the
+   highlighter's marker, outlined parts pop in, and strokes draw themselves. Phases are classes
+   (idle → play), as in HighlighterDemo; it plays when the image comes into view and resets once
+   it has left. Reduced motion, or an SVG that fails to load, shows the plain image (children). */
+const ILL_SVG = new Map();  // src → fetched SVG text, shared by every page
+const ILL_GROUPS = [['pop', 0, 500], ['line', 150, 900], ['stroke', 350, 1300]];  // [kind, start ms, stagger spread ms]
+
+function loadIllustration(src) {
+  if (!ILL_SVG.has(src)) {
+    ILL_SVG.set(src, fetch(src)
+      .then(r => { if (!r.ok) throw new Error(`${src}: ${r.status}`); return r.text(); })
+      .catch(err => { ILL_SVG.delete(src); throw err; }));
+  }
+  return ILL_SVG.get(src);
+}
+
+// Tag the parts of an inlined illustration with what they do and when (--ill-d)
+function prepareIllustration(svg, alt) {
+  if (!svg || svg.dataset.ill) return;
+  svg.dataset.ill = '1';
+  svg.removeAttribute('width');   // scale with the column; the viewBox keeps the ratio
+  svg.removeAttribute('height');
+  if (alt) {
+    svg.setAttribute('aria-label', alt);
+    const title = svg.querySelector('title');
+    if (title) title.textContent = alt;
+  }
+  const parts = { pop: [], line: [], stroke: [] };
+  svg.querySelectorAll('rect, path, circle, ellipse, line, polyline').forEach((el) => {
+    if (el.hasAttribute('transform')) return;  // a CSS transform would replace it
+    const n = (a) => parseFloat(el.getAttribute(a)) || 0;
+    const stroke = el.getAttribute('stroke');
+    const stroked = !!stroke && stroke !== 'none';
+    if (el.tagName === 'rect' && !stroked && n('height') <= 30 && n('width') >= n('height') * 2 && n('rx') >= n('height') / 2 - 0.5) {
+      parts.line.push(el);           // pill-shaped text lines and highlights
+    } else if (stroked && el.getAttribute('fill') === 'none' && !el.hasAttribute('stroke-dasharray')) {
+      el.setAttribute('pathLength', '1');
+      parts.stroke.push(el);         // open strokes: arrows, roots, chart lines
+    } else if (stroked) {
+      parts.pop.push(el);            // outlined boxes and knobs
+    }
+  });
+  ILL_GROUPS.forEach(([kind, start, spread]) => {
+    const els = parts[kind];
+    const step = els.length > 1 ? Math.min(90, spread / (els.length - 1)) : 0;
+    els.forEach((el, i) => {
+      el.classList.add(`ill-${kind}`);
+      el.style.setProperty('--ill-d', `${Math.round(start + i * step)}ms`);
+    });
+  });
+}
+
+function AnimatedIllustration({ src, alt, className = '', children }) {
+  const ref = useRef(null);
+  const [svg, setSvg] = useState(null);
+  const [phase, setPhase] = useState('idle');
+
   useEffect(() => {
-    const root = rootRef.current;
-    if (!root || prefersReducedMotion() || typeof IntersectionObserver === 'undefined') return;
-    const els = [...root.querySelectorAll('[data-parallax]')];
-    const onScreen = new Set();
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const rootTop = root.getBoundingClientRect().top;
-      const mid = root.clientHeight / 2;
-      onScreen.forEach((el) => {
-        const r = el.parentElement.getBoundingClientRect();
-        const off = r.top - rootTop + r.height / 2 - mid;
-        const max = r.height * 0.035;
-        const y = Math.max(-max, Math.min(max, -off * (parseFloat(el.dataset.parallax) || 0.08)));
-        el.style.transform = `translate3d(0,${y.toFixed(1)}px,0)`;
-      });
-    };
-    const schedule = () => { if (!raf) raf = requestAnimationFrame(update); };
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => (e.isIntersecting ? onScreen.add(e.target) : onScreen.delete(e.target)));
-      schedule();
-    }, { root });
-    els.forEach((el) => io.observe(el));
-    root.addEventListener('scroll', schedule, { passive: true });
-    return () => { io.disconnect(); root.removeEventListener('scroll', schedule); cancelAnimationFrame(raf); };
-  }, []);
+    if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') return;
+    let live = true;
+    loadIllustration(src).then((text) => { if (live) setSvg(text); }).catch(() => {});
+    return () => { live = false; };
+  }, [src]);
+
+  // Before paint, so the parts start hidden rather than flashing in their final state
+  useLayoutEffect(() => {
+    if (svg && ref.current) prepareIllustration(ref.current.querySelector('svg'), alt);
+  }, [svg, alt]);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!svg || !el) return;
+    const io = new IntersectionObserver(([e]) => {
+      if (e.intersectionRatio >= 0.3) setPhase('play');
+      else if (!e.isIntersecting) setPhase('idle');
+    }, { root: el.closest('.page'), threshold: [0, 0.3] });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [svg]);
+
+  return svg
+    ? <span key="svg" ref={ref} className={`ill is-${phase} ${className}`} dangerouslySetInnerHTML={{ __html: svg }} />
+    : <span key="img" ref={ref} className={`ill ${className}`}>{children}</span>;
 }
 
 /* Highlighter demo: a marker sweeps across the phrase, the pen appears at its end,
@@ -922,18 +987,8 @@ const BEL_PROJECT = portfolio.projects.find((p) => p.id === 'beyond-easy-languag
 export function BEL() {
   const [pdfOpen, setPdfOpen] = useState(false);
   const [level, setLevel] = useState('B1');
-  const [scrolled, setScrolled] = useState(false);
   const pageRef = useRef(null);
-  const builtRef = useRef(null);
   useReveal(pageRef);
-  useParallax(pageRef);
-
-  useEffect(() => {
-    const page = pageRef.current;
-    const onScroll = () => setScrolled(page.scrollTop > 24);
-    page.addEventListener('scroll', onScroll, { passive: true });
-    return () => page.removeEventListener('scroll', onScroll);
-  }, []);
 
   const LEVELS = [
     { id: 'A2', tone: 'tone-1' },
@@ -970,9 +1025,6 @@ export function BEL() {
           </dl>
           <div className="bel-cta" data-reveal="" style={{ '--d': '480ms' }}>{reportButton('solid')}</div>
         </div>
-        <div className={`scroll-cue-wrap ${scrolled ? 'is-hidden' : ''}`}>
-          <ScrollCue target={builtRef} />
-        </div>
       </section>
 
       {/* 2 — The problem / the idea (their tops peek in under the hero) */}
@@ -998,7 +1050,7 @@ export function BEL() {
       </section>
 
       {/* 3 — What we built */}
-      <section className="bel-section" ref={builtRef}>
+      <section className="bel-section">
         <BelSectionHead num="01" title="What we built" />
         <div className="bel-row">
           <div className="bel-row-text" data-reveal="">
@@ -1024,7 +1076,9 @@ export function BEL() {
           </div>
           {readingImg && (
             <figure className="bel-figure" data-reveal="" style={{ '--d': '120ms' }}>
-              <img src={readingImg.src} alt={readingImg.alt} loading="lazy" data-parallax="0.08" />
+              <AnimatedIllustration src={readingImg.src} alt={readingImg.alt}>
+                <img src={readingImg.src} alt={readingImg.alt} loading="lazy" />
+              </AnimatedIllustration>
             </figure>
           )}
         </div>
@@ -1073,7 +1127,9 @@ export function BEL() {
             </div>
             {writingImg && (
               <figure className="bel-figure" data-reveal="" style={{ '--d': '120ms' }}>
-                <img src={writingImg.src} alt={writingImg.alt} loading="lazy" data-parallax="0.08" />
+                <AnimatedIllustration src={writingImg.src} alt={writingImg.alt}>
+                  <img src={writingImg.src} alt={writingImg.alt} loading="lazy" />
+                </AnimatedIllustration>
               </figure>
             )}
           </div>
@@ -1434,9 +1490,10 @@ function ImageTrail({ images, active }) {
     let next = 0;            // index of the next image in the sequence
     const live = new Set();  // currently visible nodes
 
-    const spawn = (x, y) => {
+    // Over an element with data-trail-img, show that image; elsewhere cycle through the list
+    const spawn = (x, y, own) => {
       const img = document.createElement('img');
-      img.src = preloaded[next].src;
+      img.src = own || preloaded[next].src;
       img.alt = '';
       img.draggable = false;
       img.className = 'trail-img';
@@ -1444,7 +1501,7 @@ function ImageTrail({ images, active }) {
       img.style.top = `${y}px`;
       layer.appendChild(img);
       live.add(img);
-      next = (next + 1) % preloaded.length;
+      if (!own) next = (next + 1) % preloaded.length;
       const anim = img.animate(
         [
           { opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' },
@@ -1465,7 +1522,8 @@ function ImageTrail({ images, active }) {
       if (Math.hypot(x - last.x, y - last.y) < TRAIL_DISTANCE) return;
       if (live.size >= TRAIL_MAX_VISIBLE) return;
       const r = layer.getBoundingClientRect();
-      spawn(x - r.left, y - r.top);
+      const row = e.target.closest && e.target.closest('[data-trail-img]');
+      spawn(x - r.left, y - r.top, row && row.dataset.trailImg);
       last = { x, y };
     };
 
@@ -1508,7 +1566,8 @@ export function About() {
   const [scrolled, setScrolled] = useState(false);  // hides the scroll cue
   const projectsRef = useRef(null);
   const heroRef = useRef(null);
-  const trailImages = TEAM.map((t) => t.img);
+  // Trail: the Previous Work project images (over a row, that row's own image)
+  const trailImages = PORTFOLIO.map((w) => PROJECT_IMGS[w.img]).filter(Boolean);
 
   // The trail is only active while the Selected Work panel is on screen.
   useEffect(() => {
@@ -1571,6 +1630,7 @@ export function About() {
             <div
               key={w.title}
               className={`work-row ${openProject === i ? 'open' : ''}`}
+              data-trail-img={PROJECT_IMGS[w.img]}
               onClick={() => setOpenProject(openProject === i ? null : i)}
             >
               <div className="wthumb">

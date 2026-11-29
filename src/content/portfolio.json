@@ -79,6 +79,8 @@
       ]
     },
     {
+      "_comment": "TODO: re-enable Kalevala once content permission is confirmed (remove \"hidden\")",
+      "hidden": true,
       "id": "kalevala-koru",
       "title": "Kalevala Koru",
       "year": "2026",
@@ -129,12 +131,13 @@
       "status": "Delivered",
       "tabColor": "pinkLight",
       "categories": [
-        "Research"
+        "Research",
+        "AI engineering"
       ],
       "logos": [
         {
-          "name": "Finnish Meteorological Institute",
-          "src": "/portfolio/logos/finnish-meteorological-institute.png"
+          "name": "Co-Carbon",
+          "src": "/portfolio/logos/co-carbon.png"
         }
       ],
       "summary": "Computer vision that measures tree-root growth, plus a new way to annotate data together.",
@@ -157,48 +160,6 @@
         {
           "title": "Annotation workshops",
           "text": "Two drawing workshops where 15 people traced roots by hand. About half of the ~60 traced frames were usable as training data as they were."
-        }
-      ]
-    },
-    {
-      "id": "career-coach",
-      "title": "Career Coach",
-      "year": "2026",
-      "status": "Delivered",
-      "tabColor": "grey",
-      "categories": [
-        "Service design"
-      ],
-      "logos": [
-        {
-          "name": "Adaptive Works",
-          "src": "/portfolio/logos/adaptive-works.png"
-        }
-      ],
-      "summary": "Turning an AI coaching concept into a product people can use.",
-      "images": [
-        {
-          "src": "/portfolio/illustrations/career-coach-levels.svg",
-          "alt": "Individual, team and organisation views of the coaching platform"
-        },
-        {
-          "src": "/portfolio/illustrations/career-coach-modules.svg",
-          "alt": "Coaching modules filed in theme folders"
-        }
-      ],
-      "challenge": "Adaptive Works had an AI career-coaching concept and early user tests, but not yet a clear product.",
-      "whatWeDid": [
-        {
-          "title": "Strategy & flows",
-          "text": "Reviewed earlier demos and user tests, then set the design strategy and user flows."
-        },
-        {
-          "title": "Three levels of use",
-          "text": "Individuals get an Identity Canvas and chat-based coaching exercises, team leads a dashboard, and management an organisation-wide overview."
-        },
-        {
-          "title": "Interface design",
-          "text": "Interface and interaction design across the whole platform."
         }
       ]
     }

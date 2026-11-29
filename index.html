@@ -352,8 +352,8 @@
   }
   @media (max-width:900px){.col-2{grid-template-columns:1fr;}}
 
-  /* BEL page — one continuous scroll. Motion: data-reveal + data-parallax (see useReveal /
-     useParallax in pages.jsx); transform + opacity only. */
+  /* BEL page — one continuous scroll. Motion: data-reveal (see useReveal in pages.jsx) and
+     illustrations that animate inside the drawing (AnimatedIllustration, .ill below). */
   .bel-page{--bel-peek:76px;--bel-gap:clamp(96px,12vw,168px);}
 
   /* 1 — Hero: fills the viewport minus a strip where the next section peeks in */
@@ -362,12 +362,13 @@
     min-height:calc(100vh - var(--page-top) - var(--bel-peek));
     min-height:calc(100dvh - var(--page-top) - var(--bel-peek));
     display:flex;flex-direction:column;justify-content:space-between;gap:32px;
-    padding-bottom:104px;                             /* room for the scroll cue */
+    padding-bottom:clamp(32px,5vh,56px);
     margin-bottom:28px;
   }
+  /* As wide as "Beyond Easy Language" above it (≈10em of the title's size) */
   .bel-hero-lede{
     font-size:clamp(24px,2.6vw,38px);line-height:1.2;letter-spacing:-.02em;
-    color:var(--ink);max-width:24ch;text-wrap:balance;
+    color:var(--ink);max-width:min(100%,calc(clamp(40px,7vw,110px) * 10.02));text-wrap:pretty;
   }
   .bel-hero-foot{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:24px 40px;}
   .bel-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;flex:1 1 640px;max-width:900px;}
@@ -381,6 +382,7 @@
     font-family:var(--font);font-size:14px;font-weight:400;letter-spacing:.02em;
     cursor:pointer;border:1.5px solid var(--ink);
     transition:background .15s ease,color .15s ease,border-color .15s ease;
+    position:relative;overflow:hidden;isolation:isolate;   /* clips the .sheen sweep */
   }
   .bel-btn.solid{background:var(--ink);color:#fff;border-color:var(--ink);}
   .bel-btn.solid:hover{background:var(--pink);border-color:var(--pink);color:#2b1226;}
@@ -417,7 +419,20 @@
   .bel-row-text{max-width:52ch;}
   /* Illustrations are transparent and cropped to the drawing: no frame behind them */
   .bel-figure{margin:0;}
-  .bel-figure img{display:block;width:100%;height:auto;will-change:transform;}
+  .bel-figure img{display:block;width:100%;height:auto;}
+
+  /* Animated illustrations (AnimatedIllustration in pages.jsx). Same approach as the
+     highlighter: phase classes idle → play, transform/stroke transitions, staggered by --ill-d.
+     Lines sweep in from the left, outlined parts pop in, strokes draw themselves. */
+  .ill{display:block;--ill-ease:cubic-bezier(.22,.61,.36,1);}
+  .ill svg{display:block;width:100%;height:auto;overflow:visible;}
+  .ill .ill-line{transform-box:fill-box;transform-origin:left center;transition:transform .8s var(--ill-ease);transition-delay:var(--ill-d,0ms);}
+  .ill .ill-pop{transform-box:fill-box;transform-origin:center;transition:opacity .45s ease-out,transform .55s var(--ill-ease);transition-delay:var(--ill-d,0ms);}
+  .ill .ill-stroke{stroke-dasharray:1 1;transition:stroke-dashoffset 1s var(--ill-ease),opacity .2s linear;transition-delay:var(--ill-d,0ms);}
+  .ill.is-idle .ill-line{transform:scaleX(0);}
+  .ill.is-idle .ill-pop{opacity:0;transform:scale(.94);}
+  .ill.is-idle .ill-stroke{stroke-dashoffset:1;opacity:0;}   /* opacity hides round caps at the start */
+  .ill.is-idle *{transition:none;}                            /* reset instantly once out of view */
   .bel-next{list-style:none;display:flex;flex-direction:column;gap:clamp(28px,3vw,40px);}
 
   .bel-pill-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px;}
@@ -505,7 +520,7 @@
     border-radius:20px;background:var(--ink);padding:clamp(28px,4vw,56px) clamp(24px,4vw,56px);
   }
   .bel-callout .bel-eyebrow{color:#f6a6db;}
-  .bel-callout p{margin:16px 0 0;font-size:clamp(20px,2.2vw,30px);font-weight:300;line-height:1.45;letter-spacing:-.01em;color:#fdf3fa;max-width:34ch;}
+  .bel-callout p{margin:16px 0 0;font-size:clamp(20px,2.2vw,30px);font-weight:300;line-height:1.45;letter-spacing:-.01em;color:#fdf3fa;}
   .bel-callout-cta{margin-top:clamp(24px,3vw,36px);}
   .bel-modal-overlay{
     position:fixed;inset:0;background:rgba(20,10,18,.55);backdrop-filter:blur(6px);
@@ -648,15 +663,19 @@
   @media (min-width:900px){
     .pf-sheet{grid-template-columns:minmax(0,55fr) minmax(0,45fr);gap:clamp(28px,3.5vw,56px);}
     /* when the text runs longer, the illustrations stay beside it while scrolling */
-    .pf-images{position:sticky;top:calc(32px - var(--page-top));}  /* offset is measured inside the page's top padding */
+    .pf-aside{position:sticky;top:calc(32px - var(--page-top));}  /* offset is measured inside the page's top padding */
+    .pf-cats{justify-content:flex-end;}
   }
   .pf-sheet-text{display:flex;flex-direction:column;gap:20px;min-width:0;}
-  .pf-panel-logos{gap:12px 22px;min-height:26px;}
-  .pf-panel-logos .pf-logo,.pf-panel-logos .pf-logo img{height:26px;}
-  .pf-panel-logos .pf-logo img{max-width:160px;}
-  .pf-panel-logos .pf-logo-text{line-height:26px;}
+  .pf-panel-logos{gap:14px 26px;min-height:32px;}
+  .pf-panel-logos .pf-logo,.pf-panel-logos .pf-logo img{height:32px;}
+  .pf-panel-logos .pf-logo img{max-width:200px;}
+  .pf-panel-logos .pf-logo-text{line-height:32px;}
+  .pf-aside{display:flex;flex-direction:column;gap:24px;min-width:0;}
+  /* Tags: framed in the site's pink and silver, alternating */
   .pf-cats{list-style:none;display:flex;flex-wrap:wrap;gap:8px;}
-  .pf-cat{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;padding:6px 12px;border-radius:999px;border:1px solid rgba(17,17,17,.3);color:var(--ink);}
+  .pf-cat{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;padding:6px 12px;border-radius:999px;border:1.5px solid var(--pink);background:rgba(255,123,224,.08);color:var(--ink);}
+  .pf-cat:nth-child(even){border-color:#a9a9b8;background:rgba(169,169,184,.1);}
   .pf-challenge{font-size:clamp(18px,1.35vw,20px);line-height:1.55;color:var(--ink);max-width:60ch;text-wrap:pretty;}
   .pf-did{list-style:none;display:flex;flex-direction:column;gap:20px;padding-top:4px;}
   .pf-did-item{max-width:62ch;}
@@ -942,7 +961,7 @@
      compositor; animating the gradient itself repainted every card on every frame
      and made scrolling stutter. */
   @keyframes ringspin{ to{ transform:translate(-50%,-50%) rotate(1turn); } }
-  @keyframes tcsheen{ 0%{transform:translateX(115%);} 55%{transform:translateX(-115%);} 100%{transform:translateX(-115%);} }
+  @keyframes sheen{ 0%{transform:translateX(115%);} 55%{transform:translateX(-115%);} 100%{transform:translateX(-115%);} }
   .about-carousel{
     --tc-h:clamp(230px,38dvh,428px);
     display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.6dvh,22px);
@@ -982,16 +1001,19 @@
     position:absolute;inset:0;background-size:cover;background-position:center top;
     pointer-events:none;filter:grayscale(1);
   }
-  .tc-sheen{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;overflow:hidden;}
-  .tc-sheen::before{
+  /* Shared sheen: a light sweep across a card or button. Drop <span class="sheen"> as the
+     last child of a positioned element that clips (overflow:hidden). */
+  .sheen{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;overflow:hidden;border-radius:inherit;}
+  .sheen::before{
     content:"";position:absolute;inset:0;
     background:linear-gradient(115deg,transparent 22%,rgba(255,255,255,.5) 50%,rgba(246,166,219,.3) 64%,transparent 86%);
     transform:translateX(115%);
-    animation:tcsheen 7s ease-in-out infinite;
+    animation:sheen 7s ease-in-out infinite;
   }
+  @media (prefers-reduced-motion: reduce){ .sheen::before{animation:none;} }
   /* Nothing to animate while the second section covers the carousel */
   .about-page.is-covered .tc-card-ring::before,
-  .about-page.is-covered .tc-sheen::before{animation-play-state:paused;}
+  .about-page.is-covered .sheen::before{animation-play-state:paused;}
   .tc-social{position:absolute;top:12px;right:12px;display:flex;gap:8px;z-index:3;}
   .tc-icon{
     width:30px;height:30px;border-radius:50%;
@@ -1208,6 +1230,18 @@
     /* stacked first screen is taller than the viewport: keep the cue at the screen's bottom */
     .about-hero .scroll-cue-wrap{position:fixed;z-index:5;bottom:max(14px,env(safe-area-inset-bottom));}
   }
+  /* Side by side: the people column runs from the top of the first screen, beside the title;
+     the text stays centred in the space below the title */
+  @media (min-width:1001px){
+    .about-hero{
+      display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);grid-template-rows:auto 1fr;
+      column-gap:48px;
+    }
+    .about-grid{display:contents;}
+    .about-head{grid-column:1;grid-row:1;}
+    .about-body{grid-column:1;grid-row:2;align-self:center;}
+    .about-carousel{grid-column:2;grid-row:1 / span 2;align-self:start;}
+  }
 
   /* Scroll cue (About first screen, BEL hero) */
   .scroll-cue-wrap{
@@ -1221,7 +1255,6 @@
     pointer-events:auto;
     display:flex;flex-direction:column;align-items:center;gap:6px;
     min-width:44px;min-height:44px;padding:8px 16px 6px;border-radius:999px;
-    background:rgba(252,250,251,.72);   /* stays legible over photos when pinned to the screen */
     font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:var(--ink);
   }
   .scroll-cue-label{padding-left:.32em;opacity:.7;}
@@ -1349,7 +1382,7 @@
 
     /* BEL */
     .bel-page{--bel-peek:56px;--bel-gap:88px;}
-    .bel-hero{gap:28px;padding-bottom:96px;}
+    .bel-hero{gap:28px;padding-bottom:32px;}
     .bel-meta{grid-template-columns:1fr;gap:14px;flex-basis:100%;}
     .bel-cols,.bel-findings,.bel-row,.bel-row-flip{grid-template-columns:minmax(0,1fr);gap:20px;}
     .bel-row{gap:28px;}

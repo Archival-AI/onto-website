@@ -2,11 +2,11 @@ import fs from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// Logo files actually present in public/portfolio/logos, so the Portfolio page can
+// Logo files actually present in public/images/portfolio/logos, so the Portfolio page can
 // fall back to a text label for a missing one instead of requesting a 404.
 // (Restart the dev server after adding a logo.)
-const portfolioLogos = fs.existsSync('public/portfolio/logos')
-  ? fs.readdirSync('public/portfolio/logos').map(f => `/portfolio/logos/${f}`)
+const portfolioLogos = fs.existsSync('public/images/portfolio/logos')
+  ? fs.readdirSync('public/images/portfolio/logos').map(f => `/images/portfolio/logos/${f}`)
   : []
 
 export default defineConfig({

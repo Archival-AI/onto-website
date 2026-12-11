@@ -1,8 +1,10 @@
 // App.jsx — shell, menu, page swap, tweaks
 import React, { useState, useEffect, useRef } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { NAV } from './data'
+import { ROUTES, NOT_FOUND, routeIdForPath } from './routes'
 import { useTweaks, TweaksPanel, TweakSection, TweakRadio } from './tweaks-panel'
-import { Home, Portfolio, Blog, Manifesto, About, Contact, BEL } from './pages'
+import { Home, Portfolio, Blog, Manifesto, About, Contact, BEL, NotFound } from './pages'
 import ontoLogo from '../assets/onto-logo.png'
 import iconOutline from '../assets/Icon-Outline-Black.png'
 import { installSoundUnlock, playWhoosh, playTick, soundEnabled, setSoundEnabled, onSoundChange } from './sound'
@@ -31,6 +33,23 @@ function SoundToggle({ tabIndex }) {
   )
 }
 
+/* Menu entry as a real link (new tab, copy link, back/forward all work) */
+function NavTo({ item, active, onNavigate, ...rest }) {
+  if (item.external) return <a href={item.external} target="_blank" rel="noopener noreferrer" {...rest} />
+  return (
+    <Link
+      to={ROUTES[item.id].path}
+      aria-current={active ? 'page' : undefined}
+      onClick={(e) => {
+        // Leave modified clicks (open in new tab/window) to the browser
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+        onNavigate()
+      }}
+      {...rest}
+    />
+  )
+}
+
 const TWEAK_DEFAULTS = {
   typeScale: 'default',
   logoTreatment: 'inline',
@@ -40,7 +59,8 @@ const TWEAK_DEFAULTS = {
 
 export default function App() {
   const [t, setTweak] = useTweaks(TWEAK_DEFAULTS)
-  const [active, setActive] = useState('home')
+  const { pathname } = useLocation()
+  const active = routeIdForPath(pathname) || 'notfound'
   const [prev, setPrev] = useState(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -95,29 +115,38 @@ export default function App() {
     }
   }, [mobileOpen])
 
-  const go = (id) => {
-    const item = NAV.find(n => n.id === id)
-    if (item && item.external) {
-      window.open(item.external, '_blank', 'noopener')
-      return
-    }
-    setMobileOpen(false)
-    if (id === active) { setMenuOpen(false); return }
-    setPrev(active)
-    setActive(id)
+  // Page swap: whenever the URL's page changes (link, back/forward), cross-fade from the old one
+  const lastActive = useRef(active)
+  useEffect(() => {
+    if (lastActive.current === active) return
+    setPrev(lastActive.current)
+    lastActive.current = active
     setMenuOpen(false)
-    setTimeout(() => setPrev(null), 600)
-  }
+    setMobileOpen(false)
+    const timer = setTimeout(() => setPrev(null), 600)
+    return () => clearTimeout(timer)
+  }, [active])
+
+  // Per-page <title> and description (the build also bakes these into each page's HTML)
+  useEffect(() => {
+    const meta = ROUTES[active] || NOT_FOUND
+    document.title = meta.title
+    const desc = document.querySelector('meta[name="description"]')
+    if (desc) desc.setAttribute('content', meta.description)
+  }, [active])
+
+  const closeMenus = () => { setMenuOpen(false); setMobileOpen(false) }
 
   const renderPage = (id) => {
     switch (id) {
       case 'home':      return <Home tweaks={t} />
       case 'bel':       return <BEL />
-      case 'portfolio': return <Portfolio onNavigate={go} />
+      case 'portfolio': return <Portfolio />
       case 'blog':      return <Blog />
       case 'manifesto': return <Manifesto />
       case 'about':     return <About />
       case 'contact':   return <Contact />
+      case 'notfound':  return <NotFound />
       default:          return null
     }
   }
@@ -149,15 +178,17 @@ export default function App() {
           <ol>
             {NAV.map(n => (
               <li key={n.id}>
-                <button
+                <NavTo
+                  item={n}
+                  active={active === n.id}
+                  onNavigate={closeMenus}
                   className={`mobile-link ${active === n.id ? 'active' : ''}`}
-                  onClick={() => go(n.id)}
                   tabIndex={mobileOpen ? 0 : -1}
                 >
                   {n.id === 'home'
                     ? <img src={ontoLogo} alt="onto — Home" />
                     : <span>{n.label.toUpperCase()}</span>}
-                </button>
+                </NavTo>
               </li>
             ))}
           </ol>
@@ -193,16 +224,18 @@ export default function App() {
             const isLogo = n.id === 'home'
             return (
               <li key={n.id}>
-                <button
+                <NavTo
+                  item={n}
+                  active={active === n.id}
+                  onNavigate={closeMenus}
                   className={`nav-item ${isLogo ? 'nav-logo' : ''} ${active === n.id ? 'active' : ''}`}
-                  onClick={() => go(n.id)}
                   onMouseEnter={playTick}
                   title={n.label}
                 >
                   {isLogo
                     ? <img src={ontoLogo} alt="onto" />
                     : <span className="name">{n.label.toUpperCase()}</span>}
-                </button>
+                </NavTo>
               </li>
             )
           })}

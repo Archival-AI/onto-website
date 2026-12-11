@@ -32,33 +32,33 @@
       "logos": [
         {
           "name": "Keskisuomalainen",
-          "src": "/portfolio/logos/keskisuomalainen.png"
+          "src": "/images/portfolio/logos/keskisuomalainen.png"
         },
         {
           "name": "City of Espoo",
-          "src": "/portfolio/logos/city-of-espoo.png"
+          "src": "/images/portfolio/logos/city-of-espoo.png"
         },
         {
           "name": "Trust M",
-          "src": "/portfolio/logos/trust-m.png"
+          "src": "/images/portfolio/logos/trust-m.png"
         },
         {
           "name": "University of Helsinki",
-          "src": "/portfolio/logos/university-of-helsinki.png"
+          "src": "/images/portfolio/logos/university-of-helsinki.png"
         },
         {
           "name": "Media Industry Research Foundation of Finland",
-          "src": "/portfolio/logos/media-industry-research-foundation.png"
+          "src": "/images/portfolio/logos/media-industry-research-foundation.png"
         }
       ],
       "summary": "AI tools that let language learners choose how simple a Finnish text should be.",
       "images": [
         {
-          "src": "/portfolio/illustrations/bel-reading-assistant.svg",
+          "src": "/images/portfolio/illustrations/bel-reading-assistant.svg",
           "alt": "Reading assistant with a level selector and an AI highlighter explaining a phrase"
         },
         {
-          "src": "/portfolio/illustrations/bel-writing-assistant.svg",
+          "src": "/images/portfolio/illustrations/bel-writing-assistant.svg",
           "alt": "Writing assistant turning original text into Easy Finnish levels"
         }
       ],
@@ -94,17 +94,17 @@
       "logos": [
         {
           "name": "Kalevala",
-          "src": "/portfolio/logos/kalevala.png"
+          "src": "/images/portfolio/logos/kalevala.png"
         }
       ],
       "summary": "AI that identifies, connects and prices jewellery from a heritage archive.",
       "images": [
         {
-          "src": "/portfolio/illustrations/kalevala-koru-recognition.svg",
+          "src": "/images/portfolio/illustrations/kalevala-koru-recognition.svg",
           "alt": "Jewellery photo matched to archive variants with a suggested price"
         },
         {
-          "src": "/portfolio/illustrations/kalevala-koru-ontology.svg",
+          "src": "/images/portfolio/illustrations/kalevala-koru-ontology.svg",
           "alt": "Archive sources linked to one jewellery piece through a common ontology"
         }
       ],
@@ -137,17 +137,17 @@
       "logos": [
         {
           "name": "Co-Carbon",
-          "src": "/portfolio/logos/co-carbon.png"
+          "src": "/images/portfolio/logos/co-carbon.png"
         }
       ],
       "summary": "Computer vision that measures tree-root growth, plus a new way to annotate data together.",
       "images": [
         {
-          "src": "/portfolio/illustrations/root-segmentation-scan.svg",
+          "src": "/images/portfolio/illustrations/root-segmentation-scan.svg",
           "alt": "Root scan next to its automated segmentation"
         },
         {
-          "src": "/portfolio/illustrations/root-segmentation-growth.svg",
+          "src": "/images/portfolio/illustrations/root-segmentation-growth.svg",
           "alt": "Root surface area tracked over a series of scans"
         }
       ],

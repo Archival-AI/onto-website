@@ -1,6 +1,7 @@
 // Pages — Home + inner pages
 import React, { useState, useEffect, useLayoutEffect, useRef, useId } from 'react'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router-dom'
 import { WORDS, PORTFOLIO, BLOG, BLOG_TAGS, TEAM, SERVICES } from './data'
 import portfolio from './content/portfolio.json'
 import ontoLogo from '../assets/onto-logo.png'
@@ -547,7 +548,7 @@ const PF_PROJECTS = portfolio.projects.filter(p => !p.hidden);
 // Only offer filters that still match a visible project
 const PF_CATEGORIES = portfolio.categories.filter(c => PF_PROJECTS.some(p => p.categories.includes(c)));
 
-export function Portfolio({ onNavigate }) {
+export function Portfolio() {
   const { intro, labels, cta } = portfolio;
   const projects = PF_PROJECTS, categories = PF_CATEGORIES;
   const [open, setOpen] = useState(null);    // id of the folder currently open
@@ -781,9 +782,7 @@ export function Portfolio({ onNavigate }) {
 
       <section className="pf-cta">
         <h2>{cta.title}</h2>
-        {onNavigate && (
-          <button type="button" className="pf-cta-btn" onClick={() => onNavigate('contact')}>{cta.link} →</button>
-        )}
+        <Link className="pf-cta-btn" to="/contact">{cta.link} →</Link>
       </section>
     </div>
   );
@@ -1772,6 +1771,17 @@ export function Contact() {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+export function NotFound() {
+  return (
+    <div className="page" data-screen-label="404">
+      <div className="page-eyebrow">404</div>
+      <h1 className="page-title">Page not found</h1>
+      <p className="page-lede">There is nothing at this address. It may have moved, or the link may be mistyped.</p>
+      <Link className="pf-cta-btn" to="/">Back to the home page →</Link>
     </div>
   );
 }
